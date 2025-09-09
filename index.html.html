@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kado Romantis Cinematic Zoom</title>
+<link href="https://fonts.googleapis.com/css2?family=Pacifico&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+body,html{width:100%;height:100%;font-family:'Pacifico',cursive;background:#111;color:#fff;overflow:hidden;position:relative;}
+#preloader{position:fixed;top:0;left:0;width:100%;height:100%;display:flex;justify-content:center;align-items:center;flex-direction:column;background:#1a1a1a;z-index:9999;font-size:1.5rem;color:#fff;}
+#preloader p{animation:blink 1.5s infinite;}
+@keyframes blink{0%,100%{opacity:1;}50%{opacity:0.4;}}
+.heart{font-size:3rem;animation:pulse 1s infinite;}
+@keyframes pulse{0%,100%{transform:scale(1);}50%{transform:scale(1.3);}}
+
+/* ===== Container ===== */
+#container{display:none;width:100%;height:100%;position:relative;overflow:hidden;}
+#slideshow{width:100%;height:100%;position:relative;overflow:hidden;}
+
+/* ===== Slide ===== */
+.slide{position:absolute;top:0;left:0;width:100%;height:100%;background-size:cover;background-position:center;opacity:0;transform:scale(1.1);transition:opacity 1.5s ease, transform 1.5s ease;}
+.slide.active{opacity:1;transform:scale(1);}
+.overlay{position:absolute;bottom:40px;left:0;width:100%;background:rgba(0,0,0,0.4);padding:2rem;text-align:center;font-size:1.5rem;line-height:1.6;backdrop-filter:blur(3px);}
+.word{opacity:0;display:inline-block;margin-right:0.3rem;transition:opacity 0.4s, transform 0.4s;transform:translateY(20px) scale(0.8);}
+.word.show{opacity:1;transform:translateY(0) scale(1.1);}
+
+/* ===== Buttons ===== */
+.nav-btn{position:absolute;top:50%;transform:translateY(-50%);background:rgba(255,255,255,0.5);border:none;padding:0.5rem 1rem;border-radius:50px;color:#111;font-weight:bold;cursor:pointer;transition:0.3s;z-index:1000;}
+.nav-btn:hover{background:#bfaaff;color:#fff;}
+#prevBtn{left:20px;} #nextBtn{right:20px;}
+#music-control{position:fixed;bottom:20px;right:20px;background:#fff;border-radius:50%;padding:12px 15px;box-shadow:0 0 8px #555;border:none;font-size:1.2rem;cursor:pointer;z-index:1000;transition:0.3s;}
+#music-control:hover{background:#bfaaff;color:#fff;}
+#fullscreen-btn{position:fixed;bottom:20px;left:20px;background:#fff;border-radius:50%;padding:12px 15px;box-shadow:0 0 8px #555;border:none;font-size:1.2rem;cursor:pointer;z-index:1000;transition:0.3s;}
+#fullscreen-btn:hover{background:#bfaaff;color:#fff;}
+
+/* ===== Progress Bar ===== */
+#progress-bar{position:absolute;bottom:0;left:0;width:100%;height:6px;background:rgba(255,255,255,0.2);}
+#progress{height:100%;width:0;background:linear-gradient(90deg,#ff69b4,#bfaaff,#87cefa);transition:none;}
+
+/* ===== Cherry & Confetti ===== */
+#cherry-container,#confetti-container{position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:0;}
+.petal{position:absolute;width:12px;height:12px;background:pink;border-radius:50%;animation:fall linear forwards;}
+@keyframes fall{0%{transform:translateY(0) rotate(0deg);}100%{transform:translateY(100vh) rotate(360deg);opacity:0;}}
+.confetti-word{position:absolute;width:6px;height:6px;border-radius:50%;pointer-events:none;}
+video#bgVideo{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover;z-index:-1;opacity:0.7;}
+</style>
+</head>
+<body>
+<div id="preloader">
+  <div class="heart">❤️</div>
+  <p>Halo <span id="loverName">Ayaank</span>, tunggu sebentar yaaa</p>
+</div>
+
+<video id="bgVideo" autoplay muted loop src="bg.mp4"></video>
+<audio id="myAudio" src="music.mp3" loop></audio>
+<audio id="wordSound" src="ting.mp3"></audio>
+<button id="music-control">▶️</button>
+<button id="fullscreen-btn">⛶</button>
+
+<div id="container">
+  <div id="slideshow">
+    <button class="nav-btn" id="prevBtn">⬅️</button>
+    <button class="nav-btn" id="nextBtn">➡️</button>
+    <div id="progress-bar"><div id="progress"></div></div>
+  </div>
+  <div id="cherry-container"></div>
+  <div id="confetti-container"></div>
+</div>
+
+<script>
+// ===== Preloader =====
+window.addEventListener("load",()=>{
+  setTimeout(()=>{
+    document.getElementById("preloader").style.display="none";
+    document.getElementById("container").style.display="block";
+    startCherryBlossoms();
+    showSlide(currentSlide);
+  },2000);
+});
+
+// ===== Musik =====
+const audio=document.getElementById("myAudio");
+const musicBtn=document.getElementById("music-control");
+let isPlaying=false;
+musicBtn.addEventListener("click",toggleMusic);
+
+function toggleMusic(){
+  if(isPlaying){ audio.pause(); musicBtn.textContent="▶️"; }
+  else{ audio.play(); musicBtn.textContent="⏸️"; }
+  isPlaying=!isPlaying;
+}
+
+// ===== Fullscreen =====
+const fullscreenBtn=document.getElementById("fullscreen-btn");
+fullscreenBtn.addEventListener("click",()=>{
+  if(!document.fullscreenElement){
+    document.documentElement.requestFullscreen().then(()=>{
+      // Auto-play musik saat masuk fullscreen
+      if(!isPlaying){ toggleMusic(); }
+    });
+  }else{
+    document.exitFullscreen();
+  }
+});
+
+// ===== Slides =====
+const slidesData=[
+  {src:"foto1.jpg", text:"Di tempat ini, di hari ini, kisah kita dimulai..."},
+  {src:"foto2.jpg", text:"Lucuu bangettt, mau lagi ngga? wkwk"},
+  {src:"foto3.jpg", text:"Anak kecil main air 🤭"},
+  {src:"foto4.jpg", text:"Waktu kamu bantu beres kosan, aku senyum terus 😄"},
+  {src:"foto5.jpg", text:"Pertama kali staycation 🤭🫶"},
+  {src:"foto6.jpg", text:"Love u more bangettt 😚🫶"}
+];
+const slideshow=document.getElementById("slideshow");
+const wordSound=document.getElementById("wordSound");
+let currentSlide=0;
+let wordInterval;
+let slideInterval;
+let progressInterval;
+
+// ===== Progress Bar =====
+function startProgressBar(){
+  const progress=document.getElementById("progress");
+  progress.style.width="0%";
+  let percent=0;
+  clearInterval(progressInterval);
+  progressInterval=setInterval(()=>{
+    percent+=1;
+    progress.style.width=percent+"%";
+    if(percent>=100) clearInterval(progressInterval);
+  },100); // 10s total
+}
+
+// ===== Show Slide =====
+function showSlide(index){
+  document.querySelectorAll(".slide").forEach(s=>s.remove());
+  clearInterval(wordInterval);
+
+  const slide=document.createElement("div");
+  slide.className="slide active";
+  slide.style.backgroundImage=`url('${slidesData[index].src}')`;
+
+  const overlay=document.createElement("div");
+  overlay.className="overlay";
+  const words=slidesData[index].text.split(" ");
+  words.forEach(word=>{
+    const span=document.createElement("span");
+    span.className="word"; span.textContent=word;
+    overlay.appendChild(span);
+  });
+  slide.appendChild(overlay);
+  slideshow.appendChild(slide);
+
+  // Kata per kata cinematic
+  let i=0;
+  wordInterval=setInterval(()=>{
+    const word=document.querySelectorAll(".slide.active .word")[i];
+    if(word){
+      word.classList.add("show");
+      wordSound.currentTime=0; wordSound.play();
+      const conf=document.createElement("div");
+      conf.className="confetti-word";
+      conf.style.left=(word.offsetLeft + Math.random()*10)+"px";
+      conf.style.top=(word.offsetTop + Math.random()*10)+"px";
+      conf.style.background=["#ff69b4","#ffc0cb","#ff1493","#fffacd","#87cefa"][Math.floor(Math.random()*5)];
+      document.getElementById("confetti-container").appendChild(conf);
+      animateConfetti(conf);
+    }
+    i++;
+    if(i>=words.length) clearInterval(wordInterval);
+  },250);
+
+  showConfetti();
+  startProgressBar();
+}
+
+// ===== Navigation =====
+function nextSlide(){ currentSlide=(currentSlide+1)%slidesData.length; showSlide(currentSlide);}
+function prevSlide(){ currentSlide=(currentSlide-1+slidesData.length)%slidesData.length; showSlide(currentSlide);}
+document.getElementById("nextBtn").addEventListener("click",nextSlide);
+document.getElementById("prevBtn").addEventListener("click",prevSlide);
+
+// ===== Auto Slide =====
+slideInterval=setInterval(nextSlide,10000);
+slideshow.addEventListener("mouseenter",()=>{clearInterval(slideInterval); clearInterval(progressInterval);});
+slideshow.addEventListener("mouseleave",()=>{slideInterval=setInterval(nextSlide,10000); startProgressBar();});
+
+// ===== Cherry =====
+function startCherryBlossoms(){
+  const container=document.getElementById("cherry-container");
+  setInterval(()=>{
+    if(container.childElementCount>40) return;
+    const petal=document.createElement("div");
+    petal.className="petal";
+    petal.style.left=Math.random()*100+"vw";
+    petal.style.animationDuration=(3+Math.random()*2)+"s";
+    container.appendChild(petal);
+    setTimeout(()=>petal.remove(),5000);
+  },300);
+}
+
+// ===== Confetti =====
+function showConfetti(){
+  const container=document.getElementById("confetti-container");
+  for(let i=0;i<20;i++){
+    const conf=document.createElement("div");
+    conf.style.position="absolute";
+    conf.style.width="8px"; conf.style.height="8px";
+    conf.style.background=["#ff69b4","#ffc0cb","#ff1493","#fffacd","#87cefa"][Math.floor(Math.random()*5)];
+    conf.style.left=Math.random()*window.innerWidth+"px";
+    conf.style.top=Math.random()*window.innerHeight+"px";
+    conf.style.opacity=1;
+    container.appendChild(conf);
+    animateConfetti(conf);
+  }
+}
+function animateConfetti(el){
+  let top=parseFloat(el.style.top),opacity=1;
+  const id=setInterval(()=>{
+    top+=4; opacity-=0.05;
+    el.style.top=top+"px"; el.style.opacity=opacity;
+    if(opacity<=0){ clearInterval(id); el.remove(); }
+  },30);
+}
+</script>
+</body>
+</html>
